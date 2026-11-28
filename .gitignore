@@ -1,0 +1,12 @@
+# Environnement Python (chacun crée le sien)
+venv/
+__pycache__/
+*.pyc
+
+# Données locales (propres à chaque PC)
+data/alia.db
+
+# Éditeur et système
+.vscode/
+.DS_Store
+Thumbs.db

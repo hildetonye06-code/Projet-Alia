@@ -1,0 +1,11 @@
+{
+  "modele": "llama3.2",
+  "langue": "fr",
+  "dossier_travail": "~/Desktop/Alia_test",
+  "email_expediteur": "",
+  "outils_actifs": {
+    "fichiers": true,
+    "mail": true,
+    "agenda": true
+  }
+}
