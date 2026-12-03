@@ -41,9 +41,9 @@
       </form>
       <div class="sug" id="sug">
         <button type="button">Crée un dossier Cours</button>
-        <button type="button">Qu’y a-t-il dans mon dossier ?</button>
+        <button type="button">Ouvre le dossier Cours</button>
         <button type="button">Écris un mail à mon prof pour le rapport</button>
-        <button type="button">C’est quoi un LLM ?</button>
+        <button type="button">Résume le fichier rapport</button>
       </div>
       <p class="note" id="note">Astuce : touchez une planète pour lancer une commande d’exemple.</p>
     </div>
@@ -70,10 +70,19 @@
     <form class="pref form" id="formParams">
       <label for="modele">Modèle (Ollama)</label><input id="modele" name="modele" type="text">
       <label for="dossier">Dossier autorisé</label><input id="dossier" name="dossier_travail" type="text">
-      <label for="email">Adresse mail d’envoi</label><input id="email" name="email_expediteur" type="email" placeholder="votre.adresse@gmail.com">
       <button class="save" type="submit">Enregistrer</button>
     </form>
+    <form class="pref form" id="formMail">
+      <label for="email">Mail et contacts : adresse Gmail d’envoi</label>
+      <input id="email" type="email" placeholder="votre.adresse@gmail.com">
+      <label for="mdp">Mot de passe d’application Gmail <span class="note" id="mdpEtat"></span></label>
+      <input id="mdp" type="password" autocomplete="new-password" placeholder="16 lettres données par Google">
+      <label for="contacts">Contacts (un par ligne : nom = adresse)</label>
+      <textarea id="contacts" rows="4" style="font:inherit;font-size:15px;padding:11px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);resize:vertical" placeholder="prof = adresse@gmail.com"></textarea>
+      <button class="save" type="submit">Enregistrer le mail</button>
+    </form>
     <div class="pref"><label for="speed">Vitesse de la voix : <span id="speedV">1,0×</span></label><input id="speed" type="range" min="0.6" max="1.6" step="0.1" value="1">
+      <label>Après l’écoute</label><div class="seg" id="verifSeg"><button type="button" data-v="auto">Envoyer directement</button><button type="button" data-v="verif">Me laisser vérifier</button></div>
       <label>Alia répond à voix haute</label><div class="seg" id="voiceSeg"><button type="button" data-v="oui">Oui</button><button type="button" data-v="non">Non</button></div></div>
     <div class="pref"><label>Thème</label><div class="seg" id="themeSeg"><button type="button" data-v="light">Clair</button><button type="button" data-v="dark">Sombre</button><button type="button" data-v="auto">Auto</button></div><span class="saved" id="saved"></span></div>
   </div>

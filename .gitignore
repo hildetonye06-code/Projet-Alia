@@ -10,3 +10,4 @@ data/alia.db
 .vscode/
 .DS_Store
 Thumbs.db
+data/secret.json

@@ -32,9 +32,9 @@ const TOOLS = [
   { id: 'mail', label: 'Mail', c: '#2C7BFF', serveur: true, desc: 'Rédiger des mails, après confirmation.', exemple: 'Écris un mail à mon prof pour le rapport' },
   { id: 'agenda', label: 'Agenda', c: '#9B5CF6', serveur: true, desc: 'Ajouter et lister vos rendez-vous.', exemple: 'Quels sont mes rendez-vous ?' },
   { id: 'voix', label: 'Voix', c: '#3B9CFF', serveur: false, desc: 'Écouter vos demandes et répondre à voix haute.', exemple: null },
-  { id: 'llm', label: 'Réponses', c: '#7B4BFF', serveur: false, desc: 'Répondre à vos questions avec le modèle d’IA.', exemple: 'C’est quoi un LLM ?' }
+  { id: 'llm', label: 'Rédaction', c: '#7B4BFF', serveur: false, desc: 'Rédiger, modifier et résumer des textes avec le modèle d’IA.', exemple: 'Écris-moi un message de remerciement pour mon équipe' }
 ];
-const ACTION_OUTIL = { creer_dossier: 'fichiers', lister_fichiers: 'fichiers', rechercher: 'fichiers', rediger_mail: 'mail', ajouter_rdv: 'agenda', lister_rdv: 'agenda' };
+const ACTION_OUTIL = { creer_dossier: 'fichiers', lister_fichiers: 'fichiers', rechercher: 'fichiers', ouvrir: 'fichiers', renommer: 'fichiers', resumer: 'llm', ecrire_texte: 'llm', modifier_texte: 'llm', creer_fichier: 'fichiers', rediger_mail: 'mail', ajouter_rdv: 'agenda', lister_rdv: 'agenda' };
 let actifs = { fichiers: true, mail: true, agenda: true };   // mis à jour depuis le serveur
 const estActif = id => { const t = TOOLS.find(x => x.id === id); return !t.serveur || actifs[id] !== false; };
 
@@ -141,20 +141,42 @@ function parler(texte) {
     u.onend = fin; u.onerror = fin; speechSynthesis.cancel(); speechSynthesis.speak(u);
   });
 }
+let ecouteEnCours = null;
 function ecouter() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { bulle('al', 'La reconnaissance vocale n’est pas disponible dans ce navigateur. Utilisez Chrome ou Edge, ou écrivez votre demande.'); return; }
+  if (ecouteEnCours) { ecouteEnCours.stop(); return; }     // 2e clic sur le micro : on arrête et on envoie
   if (occupe) return;
-  const rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true;
+  // Écoute continue : on ne coupe plus à la 1re petite pause, mais après 2 s de silence
+  const rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
   const champ = $('q'), mic = $('mic');
+  let final = '', minuteur = null, envoye = false;
+  ecouteEnCours = rec;
   mic.classList.add('live'); etat('ecoute'); viser('voix');
-  rec.onresult = e => {
-    const txt = [...e.results].map(r => r[0].transcript).join('');
-    champ.value = txt;
-    if (e.results[e.results.length - 1].isFinal) { champ.value = ''; envoyer(txt); }
+  const terminer = () => {
+    if (envoye) return; envoye = true;
+    const txt = (final || champ.value).trim();
+    if (!txt) { bulle('al', 'Je n’ai rien entendu. Touchez le micro et parlez juste après le signal bleu.'); return; }
+    if (store.get('verif', 'auto') === 'verif') {            // l'utilisateur relit, corrige, puis Entrée
+      champ.value = txt; champ.focus();
+      bulle('al', 'J’ai compris : « ' + txt + ' ». Corrigez si besoin, puis appuyez sur Entrée.');
+    } else { champ.value = ''; envoyer(txt); }
   };
-  rec.onerror = () => bulle('al', 'Je n’ai pas réussi à vous entendre. Vérifiez l’accès au micro.');
-  rec.onend = () => { mic.classList.remove('live'); if (!occupe) { etat('repos'); relacher(); } };
+  rec.onresult = e => {
+    let provisoire = '';
+    final = '';
+    for (const r of e.results) { if (r.isFinal) final += r[0].transcript + ' '; else provisoire += r[0].transcript; }
+    champ.value = (final + provisoire).trim();
+    clearTimeout(minuteur);
+    minuteur = setTimeout(() => rec.stop(), 1200);           // 1,2 s sans nouveau mot : fin de la phrase
+  };
+  rec.onerror = ev => { if (ev.error !== 'no-speech' && ev.error !== 'aborted') bulle('al', 'Problème de micro (' + ev.error + '). Vérifiez l’autorisation du micro.'); };
+  rec.onend = () => {
+    clearTimeout(minuteur); ecouteEnCours = null; mic.classList.remove('live');
+    terminer();
+    if (!occupe) { etat('repos'); relacher(); }
+  };
+  minuteur = setTimeout(() => rec.stop(), 8000);              // personne ne parle : on arrête après 8 s
   rec.start();
 }
 $('mic').onclick = ecouter;
@@ -185,6 +207,7 @@ async function envoyer(q) {
   const b = bulle('al', r.message || '…', r.resultat ? '→ ' + r.resultat : '');
   if (r.statut === 'en_attente') {
     if (r.parametres && r.parametres.texte) { const s = document.createElement('small'); s.textContent = r.parametres.texte; b.appendChild(s); }
+    if (r.parametres && r.parametres.piece_jointe) { const s = document.createElement('small'); s.textContent = '📎 Pièce jointe : ' + r.parametres.piece_jointe; b.appendChild(s); }
     const box = document.createElement('div'); box.className = 'act';
     box.innerHTML = '<button class="go" type="button">Je confirme</button><button class="no" type="button">Annuler</button>';
     b.appendChild(box);
@@ -200,7 +223,7 @@ async function envoyer(q) {
   await parler(r.message || '');
   etat('repos'); relacher(); occupe = false; majStatut();
 }
-$('ask').addEventListener('submit', e => { e.preventDefault(); const f = $('q'), q = f.value.trim(); f.value = ''; envoyer(q); });
+$('ask').addEventListener('submit', e => { e.preventDefault(); if (occupe) return; const f = $('q'), q = f.value.trim(); f.value = ''; envoyer(q); });
 document.querySelectorAll('#sug button').forEach(b => b.onclick = () => envoyer(b.textContent));
 
 // ---------- Statut du serveur ----------
@@ -250,6 +273,8 @@ async function chargerOutils() {
     const p = await api('/api/parametres');
     actifs = Object.assign({ fichiers: true, mail: true, agenda: true }, p.outils_actifs || {});
     $('modele').value = p.modele || ''; $('dossier').value = p.dossier_travail || ''; $('email').value = p.email_expediteur || '';
+    $('contacts').value = Object.entries(p.contacts || {}).map(([n, a]) => n + ' = ' + a).join('\n');
+    $('mdpEtat').textContent = p.mot_de_passe_defini ? '(enregistré)' : '(pas encore enregistré)';
   } catch (e) { /* serveur arrêté : on garde les valeurs actuelles */ }
   afficherOutils();
 }
@@ -267,11 +292,24 @@ function afficherOutils() {
     pl.innerHTML = ''; construirePlanetes(); afficherOutils();
   });
 }
+$('formMail').addEventListener('submit', async e => {
+  e.preventDefault();
+  const contacts = {};
+  $('contacts').value.split('\n').forEach(l => { const [n, ...a] = l.split('='); if (n && a.length && a.join('=').trim()) contacts[n.trim()] = a.join('=').trim(); });
+  try {
+    await api('/api/parametres', { method: 'PUT', body: JSON.stringify({ email_expediteur: $('email').value.trim(), contacts }) });
+    if ($('mdp').value.trim()) { await api('/api/secret', { method: 'PUT', body: JSON.stringify({ mot_de_passe: $('mdp').value.trim() }) }); $('mdp').value = ''; }
+    flash(); chargerOutils();
+  } catch (err) {}
+});
 $('formParams').addEventListener('submit', async e => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
   try { await api('/api/parametres', { method: 'PUT', body: JSON.stringify(data) }); flash(); majStatut(); } catch (err) {}
 });
+const setVerif = v => { store.set('verif', v); document.querySelectorAll('#verifSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); };
+setVerif(store.get('verif', 'auto'));
+document.querySelectorAll('#verifSeg button').forEach(b => b.onclick = () => { setVerif(b.dataset.v); flash(); });
 const setVoix = v => { store.set('voix', v); document.querySelectorAll('#voiceSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); };
 setVoix(store.get('voix', 'oui'));
 document.querySelectorAll('#voiceSeg button').forEach(b => b.onclick = () => { setVoix(b.dataset.v); flash(); });

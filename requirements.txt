@@ -1,3 +1,9 @@
 ollama
 fastapi
 uvicorn
+PySide6
+faster-whisper
+sounddevice
+pyttsx3
+python-docx
+pypdf

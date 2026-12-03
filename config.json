@@ -2,10 +2,15 @@
   "modele": "llama3.2",
   "langue": "fr",
   "dossier_travail": "~/Desktop/Alia_test",
-  "email_expediteur": "",
+  "email_expediteur": "hildetonye06@gmail.com",
   "outils_actifs": {
     "fichiers": true,
     "mail": true,
     "agenda": true
+  },
+  "contacts": {
+    "prof": "tadieraphael120@gmail.com",
+    "moi": "hildetonye06@gmail.com",
+    "Cabrel": "csandotamo@gmail.com"
   }
 }

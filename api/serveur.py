@@ -38,6 +38,13 @@ def confirmer(c: Confirmation):
     return agent.confirmer(c.id, c.accepte)
 
 
+@app.get("/api/derniere")
+def derniere():
+    """Dernière commande : l'icône flottante l'utilise pour savoir où aller."""
+    h = database.historique(1)
+    return h[0] if h else {}
+
+
 @app.get("/api/historique")
 def historique():
     return database.historique()
@@ -50,12 +57,27 @@ def rdv():
 
 @app.get("/api/parametres")
 def lire_parametres():
-    return parametres.charger()
+    config = parametres.charger()
+    config["mot_de_passe_defini"] = bool(parametres.secret("mot_de_passe_mail"))
+    return config
+
+
+class Secret(BaseModel):
+    mot_de_passe: str
+
+
+@app.put("/api/secret")
+def modifier_secret(s: Secret):
+    """Mot de passe d'application Gmail : stocké dans data/secret.json, jamais renvoyé."""
+    parametres.enregistrer_secret("mot_de_passe_mail", s.mot_de_passe.replace(" ", ""))
+    agent.recharger()
+    return {"ok": True}
 
 
 @app.put("/api/parametres")
 def modifier_parametres(nouveaux: dict):
     config = parametres.charger()
+    nouveaux.pop("mot_de_passe_defini", None)
     config.update(nouveaux)
     parametres.enregistrer(config)
     agent.recharger()
