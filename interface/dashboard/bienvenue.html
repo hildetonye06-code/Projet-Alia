@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alia — Votre bureau, à la voix</title>
+<meta name="description" content="Alia est une assistante vocale qui gère votre bureau Windows : fichiers, résumés, mails et rendez-vous, avec une IA qui tourne sur votre PC.">
+<style>
+/* ---------- Polices (incluses dans le projet : marchent sans internet) ---------- */
+@font-face{font-family:"Inter Tight";font-weight:400;font-display:swap;src:url(fonts/inter-tight-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter Tight";font-weight:500;font-display:swap;src:url(fonts/inter-tight-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter Tight";font-weight:600;font-display:swap;src:url(fonts/inter-tight-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Instrument Serif";font-style:normal;font-display:swap;src:url(fonts/instrument-serif-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Instrument Serif";font-style:italic;font-display:swap;src:url(fonts/instrument-serif-latin-400-italic.woff2) format("woff2")}
+
+:root{
+  --encre:#0E0B1F; --gris:#5E5A73; --ligne:#ECE9F5; --fond:#FFFFFF; --doux:#F7F5FF;
+  --violet:#6B3CF6; --bleu:#2C7BFF; --rose:#E98AD8; --lilas:#B9A4FF;
+  --sans:"Inter Tight",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  --serif:"Instrument Serif",Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+html,body{overflow-x:clip}
+body{font-family:var(--sans);color:var(--encre);background:var(--fond);-webkit-font-smoothing:antialiased}
+.heros{overflow-x:clip}
+a{color:inherit;text-decoration:none}
+em{font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:-.01em}
+.conteneur{width:min(1160px,100% - 48px);margin-inline:auto}
+
+/* ---------- Barre du haut ---------- */
+.nav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.nav .conteneur{display:flex;align-items:center;justify-content:space-between;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px;letter-spacing:-.02em}
+.logo i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff 0,#C9B8FF 22%,var(--violet) 62%,var(--bleu) 100%);box-shadow:0 4px 14px rgba(107,60,246,.35)}
+.liens{display:flex;gap:30px;font-size:14px;color:var(--gris)}
+.liens a:hover{color:var(--encre)}
+.pilule{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--encre);border-radius:999px;padding:9px 16px;font-size:13px;font-weight:500;letter-spacing:.02em;transition:background .25s,color .25s}
+.pilule:hover{background:var(--encre);color:#fff}
+.pilule svg{width:14px;height:14px;transition:transform .25s}
+.pilule:hover svg{transform:translateX(3px)}
+
+/* ---------- Héros ---------- */
+.heros{position:relative;text-align:center;padding:72px 0 40px}
+.accroche{font-family:var(--serif);font-style:italic;font-size:22px;color:var(--gris)}
+h1{font-weight:600;font-size:clamp(44px,7.2vw,92px);line-height:.98;letter-spacing:-.045em;margin:14px auto 22px;max-width:12ch}
+h1 em{font-size:1.08em;letter-spacing:-.02em;background:linear-gradient(90deg,var(--violet),var(--bleu));-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.06em}
+.chapo{max-width:540px;margin:0 auto 30px;color:var(--gris);font-size:17px;line-height:1.6}
+.boutons{display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap}
+.lien-doux{font-size:14px;color:var(--gris);border-bottom:1px solid var(--ligne);padding-bottom:2px}
+.lien-doux:hover{color:var(--encre);border-color:var(--encre)}
+
+/* La vague de couleur */
+.scene{position:relative;margin-top:56px;height:clamp(340px,52vw,600px)}
+.vague{position:absolute;left:-10%;right:-10%;top:18%;height:58%;pointer-events:none;
+  background:linear-gradient(100deg,rgba(185,164,255,0) 0%,var(--lilas) 14%,var(--violet) 34%,var(--rose) 52%,var(--bleu) 72%,#9FD0FF 88%,rgba(159,208,255,0) 100%);
+  background-size:200% 100%;filter:blur(46px);opacity:.88;border-radius:50%;
+  transform:skewY(-4deg);animation:vague 14s ease-in-out infinite alternate}
+.vague.deux{top:34%;height:36%;opacity:.45;transform:skewY(5deg);animation-duration:19s;animation-direction:alternate-reverse}
+@keyframes vague{0%{background-position:0% 50%;transform:skewY(-4deg) translateY(0)}100%{background-position:100% 50%;transform:skewY(3deg) translateY(-14px)}}
+.scene::after{content:"";position:absolute;inset:auto 0 0 0;height:30%;background:linear-gradient(transparent,#fff)}
+
+/* L'ordinateur */
+.pc{position:absolute;left:50%;top:0;width:min(780px,88vw);transform:translateX(-50%);z-index:2;animation:flotte 7s ease-in-out infinite}
+@keyframes flotte{50%{transform:translate(-50%,-10px)}}
+.ecran{background:#121018;border-radius:18px 18px 6px 6px;padding:2.2% 2.2% 2.6%;box-shadow:0 40px 80px -30px rgba(40,20,110,.45),0 0 0 1px rgba(255,255,255,.06) inset}
+.ecran img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:6px}
+.socle{height:16px;margin:0 -7%;background:linear-gradient(#E9E7EF,#C9C6D3);border-radius:0 0 18px 18px;position:relative;box-shadow:0 18px 30px -16px rgba(30,20,70,.35)}
+.socle::before{content:"";position:absolute;left:50%;top:0;width:16%;height:6px;transform:translateX(-50%);background:#BDB9C9;border-radius:0 0 8px 8px}
+
+/* Bulles flottantes */
+.bulle{position:absolute;z-index:3;display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:12px 16px;font-size:14px;box-shadow:0 18px 40px -18px rgba(40,20,110,.35);border:1px solid var(--ligne);text-align:left}
+.bulle small{display:block;font-size:11px;color:var(--gris);margin-bottom:2px}
+.bulle .ico{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--doux);color:var(--violet)}
+.bulle .ico svg{width:17px;height:17px}
+.b1{left:max(0px,calc(50% - 520px));top:22%;animation:flotte2 6s ease-in-out infinite}
+.b2{right:max(0px,calc(50% - 520px));top:52%;animation:flotte2 7s ease-in-out infinite reverse}
+.b2 .ico{background:#EAF7EF;color:#14874A}
+@keyframes flotte2{50%{transform:translateY(-8px)}}
+#tape{min-width:16ch;display:inline-block}
+#tape::after{content:"";display:inline-block;width:1.5px;height:1em;background:var(--violet);margin-left:2px;vertical-align:-2px;animation:clign 1s steps(1) infinite}
+@keyframes clign{50%{opacity:0}}
+
+/* ---------- Sections ---------- */
+section{padding:110px 0}
+.etiquette{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--gris);border:1px solid var(--ligne);border-radius:999px;padding:6px 12px;background:#fff}
+.etiquette i{width:6px;height:6px;border-radius:50%;background:var(--violet)}
+h2{font-weight:600;font-size:clamp(36px,5.4vw,68px);line-height:1.02;letter-spacing:-.04em}
+h2 em{font-size:1.06em}
+.deux-col{display:grid;grid-template-columns:1.25fr .75fr;gap:48px;align-items:end}
+.deux-col p{font-size:19px;line-height:1.5;color:var(--encre);max-width:30ch}
+
+.atouts{display:grid;grid-template-columns:repeat(3,1fr);gap:44px 40px;margin-top:84px}
+.atout{border-top:1px solid var(--ligne);padding-top:22px}
+.atout .num{font-family:var(--serif);font-style:italic;font-size:18px;color:var(--violet)}
+.atout h3{font-size:17px;font-weight:600;letter-spacing:-.01em;margin:10px 0 8px}
+.atout p{font-size:14.5px;line-height:1.6;color:var(--gris)}
+.atout code{font-family:var(--sans);font-size:13.5px;color:var(--encre);background:var(--doux);padding:1px 6px;border-radius:6px}
+
+/* Comment ça marche */
+.marche{background:linear-gradient(180deg,#fff,var(--doux) 30%,var(--doux) 70%,#fff)}
+.entete-marche{display:flex;justify-content:space-between;align-items:end;gap:30px;flex-wrap:wrap;margin:22px 0 54px}
+.entete-marche p{max-width:34ch;color:var(--gris);line-height:1.6;font-size:15px}
+.cartes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.carte{position:relative;overflow:hidden;border-radius:24px;padding:22px;min-height:330px;display:flex;flex-direction:column;justify-content:flex-end}
+.carte:nth-child(1){background:linear-gradient(160deg,#E6DFFF,#D9D2FF)}
+.carte:nth-child(2){background:linear-gradient(160deg,#F6DDF4,#E9D5FF)}
+.carte:nth-child(3){background:linear-gradient(160deg,#DDE9FF,#E4E0FF)}
+.carte .n{position:absolute;top:18px;left:18px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.75);display:grid;place-items:center;font-size:13px;font-weight:600}
+.motif{position:absolute;left:-20px;right:-20px;top:70px;font-family:var(--serif);font-style:italic;font-size:26px;line-height:1.35;color:rgba(255,255,255,.75);white-space:nowrap;pointer-events:none;user-select:none}
+.motif span{display:block;animation:defile 22s linear infinite}
+.motif span:nth-child(2){animation-direction:reverse;opacity:.7}
+@keyframes defile{to{transform:translateX(-35%)}}
+.tuile{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:76px;height:76px;border-radius:22px;background:#fff;display:grid;place-items:center;box-shadow:0 18px 34px -16px rgba(40,20,110,.35)}
+.tuile svg{width:32px;height:32px;color:var(--encre)}
+.carte h3{position:relative;font-size:19px;font-weight:600;letter-spacing:-.02em;margin-bottom:6px}
+.carte p{position:relative;font-size:14px;line-height:1.55;color:#4A4660}
+
+/* Phrases à dire */
+.phrases{overflow:hidden;padding:26px 0;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.rail{display:flex;gap:12px;width:max-content;animation:rail 40s linear infinite}
+.rail.inverse{animation-direction:reverse;margin-top:12px}
+.phrase{white-space:nowrap;border:1px solid var(--ligne);border-radius:999px;padding:12px 20px;font-size:15px;background:#fff}
+.phrase em{color:var(--violet);font-size:17px}
+@keyframes rail{to{transform:translateX(-50%)}}
+
+/* Bandeau confidentialité */
+.bandeau{position:relative;overflow:hidden;color:#fff;padding:120px 0;background:linear-gradient(115deg,#3A1C9E 0%,var(--violet) 30%,#B062E6 55%,#E98AD8 72%,var(--bleu) 100%);background-size:180% 180%;animation:degrade 16s ease-in-out infinite alternate}
+@keyframes degrade{to{background-position:100% 100%}}
+.bandeau .conteneur{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+.bandeau h2 em{color:#fff}
+.bandeau p.intro{font-size:18px;line-height:1.6;opacity:.9;margin-top:22px;max-width:40ch}
+.garanties{display:grid;gap:14px}
+.garantie{display:flex;gap:16px;align-items:flex-start;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:18px;padding:18px 20px;backdrop-filter:blur(6px)}
+.garantie svg{flex:none;width:22px;height:22px;margin-top:2px}
+.garantie b{display:block;font-weight:600;margin-bottom:3px}
+.garantie span{font-size:14px;opacity:.85;line-height:1.5}
+.sphere{position:absolute;right:-120px;bottom:-160px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.9),rgba(255,255,255,.15) 40%,rgba(255,255,255,0) 70%);opacity:.5;pointer-events:none}
+
+/* Équipe */
+.equipe{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:50px}
+.membre{border:1px solid var(--ligne);border-radius:22px;padding:24px;display:flex;gap:16px;align-items:center;transition:transform .3s,box-shadow .3s}
+.membre:hover{transform:translateY(-4px);box-shadow:0 20px 40px -24px rgba(40,20,110,.3)}
+.avatar{flex:none;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-family:var(--serif);font-style:italic;font-size:26px;color:#fff}
+.membre:nth-child(1) .avatar{background:linear-gradient(135deg,var(--violet),#B062E6)}
+.membre:nth-child(2) .avatar{background:linear-gradient(135deg,var(--bleu),var(--violet))}
+.membre:nth-child(3) .avatar{background:linear-gradient(135deg,#B062E6,var(--rose))}
+.membre b{display:block;font-size:17px;letter-spacing:-.01em}
+.membre div span{font-size:14px;color:var(--gris)}
+
+/* Appel final + pied */
+.final{text-align:center;padding:120px 0 90px}
+.final h2{max-width:14ch;margin:0 auto 28px}
+footer{border-top:1px solid var(--ligne);padding:28px 0;font-size:13px;color:var(--gris)}
+footer .conteneur{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+
+/* Apparition au défilement */
+.apparait{opacity:0;transform:translateY(26px);transition:opacity .9s ease,transform .9s cubic-bezier(.2,.7,.2,1)}
+.apparait.vu{opacity:1;transform:none}
+
+/* ---------- Téléphone / petits écrans ---------- */
+@media (max-width:860px){
+  .liens{display:none}
+  .deux-col,.bandeau .conteneur{grid-template-columns:1fr}
+  .atouts,.cartes,.equipe{grid-template-columns:1fr}
+  .carte{min-height:280px}
+  .b1{left:12px;top:auto;bottom:6%}
+  .b2{display:none}
+  section{padding:80px 0}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.apparait{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="conteneur">
+    <a class="logo" href="#"><i aria-hidden="true"></i>Alia</a>
+    <nav class="liens" aria-label="Sections">
+      <a href="#fonctions">Fonctions</a>
+      <a href="#marche">Comment ça marche</a>
+      <a href="#confiance">Confidentialité</a>
+      <a href="#equipe">Équipe</a>
+    </nav>
+    <a class="pilule js-demarrer" href="index.html#accueil">COMMENCER
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  </div>
+</header>
+
+<main>
+<!-- ================= HÉROS ================= -->
+<div class="heros">
+  <div class="conteneur">
+    <p class="accroche">Votre bureau, à la voix.</p>
+    <h1>Parlez. <em>Alia</em> s'occupe du reste.</h1>
+    <p class="chapo">Ouvrir un dossier, résumer un rapport, envoyer un mail avec la pièce jointe, noter un rendez-vous. Vous le dites, Alia le fait sur votre ordinateur.</p>
+    <div class="boutons">
+      <a class="pilule js-demarrer" href="index.html#accueil">COMMENCER
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="lien-doux" href="#marche">Voir comment ça marche</a>
+    </div>
+  </div>
+
+  <div class="scene">
+    <div class="vague" aria-hidden="true"></div>
+    <div class="vague deux" aria-hidden="true"></div>
+
+    <div class="pc">
+      <div class="ecran"><img src="img/apercu.webp" alt="Le tableau de bord d'Alia : l'orbe violet au centre, les outils autour, et la zone pour écrire une demande"></div>
+      <div class="socle"></div>
+    </div>
+
+    <div class="bulle b1" aria-hidden="true">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+      <span><small>Vous dites</small>« <span id="tape">Ouvre le dossier Cours</span> »</span>
+    </div>
+    <div class="bulle b2" aria-hidden="true">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+      <span><small>Alia</small><span id="fait">C'est fait, le dossier est ouvert.</span></span>
+    </div>
+  </div>
+</div>
+
+<!-- ================= FONCTIONS ================= -->
+<section id="fonctions">
+  <div class="conteneur">
+    <div class="deux-col apparait">
+      <h2>Pensée pour vous faire gagner du temps, <em>sans stress.</em></h2>
+      <p>Les petites tâches du bureau prennent des minutes chaque jour. Alia les fait en quelques secondes, à votre place.</p>
+    </div>
+
+    <div class="atouts">
+      <div class="atout apparait"><span class="num">01</span><h3>Vos fichiers, retrouvés</h3><p>Ouvrir, créer, renommer ou chercher un dossier, même sur le Bureau ou dans Téléchargements. Une faute ou un accent oublié ? Alia trouve quand même.</p></div>
+      <div class="atout apparait"><span class="num">02</span><h3>Des résumés en un instant</h3><p>Un rapport Word ou PDF trop long ? Dites <code>résume rapport.pdf</code> et lisez l'essentiel en cinq lignes.</p></div>
+      <div class="atout apparait"><span class="num">03</span><h3>Des mails rédigés pour vous</h3><p>Alia écrit le mail, ajoute le fichier ou le dossier en pièce jointe, et l'envoie seulement quand vous dites « oui ».</p></div>
+      <div class="atout apparait"><span class="num">04</span><h3>Vos rendez-vous, notés</h3><p>« Rendez-vous avec le prof vendredi à 10 h. » C'est enregistré, et vous retrouvez tout dans le tableau de bord.</p></div>
+      <div class="atout apparait"><span class="num">05</span><h3>Des textes qui s'adaptent</h3><p>Demandez un mot d'excuse, une annonce, un message. Puis « rends-le plus court » : Alia modifie son texte.</p></div>
+      <div class="atout apparait"><span class="num">06</span><h3>Un historique clair</h3><p>Chaque demande est gardée avec sa date, l'outil utilisé et le résultat. Rien ne se perd.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= COMMENT ÇA MARCHE ================= -->
+<section class="marche" id="marche">
+  <div class="conteneur">
+    <span class="etiquette apparait"><i></i>Comment ça marche</span>
+    <div class="entete-marche apparait">
+      <h2>Trois étapes,<br><em>zéro clic.</em></h2>
+      <p>Double-cliquez sur la petite orbe qui flotte sur votre écran, parlez normalement, et regardez Alia travailler.</p>
+    </div>
+
+    <div class="cartes">
+      <article class="carte apparait">
+        <span class="n">01</span>
+        <div class="motif" aria-hidden="true"><span>Ouvre · Crée · Résume · Envoie · Ouvre · Crée · Résume · Envoie ·</span><span>Renomme · Note · Écris · Cherche · Renomme · Note · Écris ·</span></div>
+        <div class="tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+        <h3>Vous parlez</h3>
+        <p>À la voix ou par écrit, en français, comme à une collègue. Pas de mots compliqués à retenir.</p>
+      </article>
+      <article class="carte apparait">
+        <span class="n">02</span>
+        <div class="motif" aria-hidden="true"><span>Comprend · Choisit · Prépare · Comprend · Choisit · Prépare ·</span><span>Llama 3.2 · Local · Rapide · Llama 3.2 · Local · Rapide ·</span></div>
+        <div class="tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></div>
+        <h3>Alia comprend</h3>
+        <p>Son modèle d'IA, installé sur votre PC, trouve la bonne action et le bon fichier.</p>
+      </article>
+      <article class="carte apparait">
+        <span class="n">03</span>
+        <div class="motif" aria-hidden="true"><span>C'est fait · Ouvert · Envoyé · Noté · C'est fait · Ouvert ·</span><span>Envoyé · Noté · C'est fait · Ouvert · Envoyé · Noté ·</span></div>
+        <div class="tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+        <h3>C'est fait</h3>
+        <p>L'orbe vole vers la fenêtre ouverte et Alia vous répond à voix haute. Pour un mail, elle demande d'abord votre accord.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PHRASES ================= -->
+<div class="phrases" aria-label="Exemples de demandes">
+  <div class="rail" id="rail1"></div>
+  <div class="rail inverse" id="rail2"></div>
+</div>
+
+<!-- ================= CONFIDENTIALITÉ ================= -->
+<section class="bandeau" id="confiance">
+  <div class="sphere" aria-hidden="true"></div>
+  <div class="conteneur">
+    <div class="apparait">
+      <h2>Tout reste<br><em>sur votre PC.</em></h2>
+      <p class="intro">Alia n'envoie pas vos fichiers sur internet. Son intelligence tourne directement sur votre ordinateur, même quand la connexion est coupée.</p>
+    </div>
+    <div class="garanties apparait">
+      <div class="garantie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><div><b>Une IA installée chez vous</b><span>Le modèle Llama 3.2 fonctionne en local avec Ollama. Gratuit, sans abonnement.</span></div></div>
+      <div class="garantie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M3 3l18 18"/></svg><div><b>Marche sans internet</b><span>Fichiers, résumés, textes et rendez-vous : tout fonctionne hors ligne. Seul l'envoi de mail a besoin du réseau.</span></div></div>
+      <div class="garantie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><div><b>Rien sans votre accord</b><span>Avant d'envoyer un mail ou de noter un rendez-vous, Alia vous montre tout et attend votre « oui ».</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ÉQUIPE ================= -->
+<section id="equipe">
+  <div class="conteneur">
+    <span class="etiquette apparait"><i></i>L'équipe</span>
+    <h2 class="apparait" style="margin-top:22px">Imaginée et construite<br>à <em>Douala.</em></h2>
+    <div class="equipe">
+      <div class="membre apparait"><span class="avatar">H</span><div><b>Hilde Tonye</b><span>Cheffe de projet · agent et IA</span></div></div>
+      <div class="membre apparait"><span class="avatar">B</span><div><b>Borel</b><span>Interface · orbe et tableau de bord</span></div></div>
+      <div class="membre apparait"><span class="avatar">C</span><div><b>Cabrel</b><span>Outils · fichiers, mail et tests</span></div></div>
+    </div>
+  </div>
+</section>
+
+<div class="final">
+  <div class="conteneur apparait">
+    <p class="accroche">Prête quand vous l'êtes.</p>
+    <h2 style="margin-top:12px">Dites bonjour à <em>Alia.</em></h2>
+    <a class="pilule js-demarrer" href="index.html#accueil">COMMENCER
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  </div>
+</div>
+</main>
+
+<footer>
+  <div class="conteneur">
+    <span>Alia · Projet d'IA générative · ENSPD, Université de Douala · 2026</span>
+    <a href="https://github.com/hildetonye06-code/Projet-Alia" target="_blank" rel="noopener">Code source sur GitHub ↗</a>
+  </div>
+</footer>
+
+<script>
+// Exemples de demandes qui défilent
+const exemples = [
+  ["Ouvre le dossier", "Divertissement"], ["Résume", "rapport.pdf"], ["Crée un dossier", "Cours"],
+  ["Envoie le dossier Cours à", "Borel"], ["Écris-moi un", "mot d'excuse"], ["Renomme notes en", "notes_finales"],
+  ["Rendez-vous vendredi à", "10 h"], ["Rends-le plus", "court"], ["Liste les fichiers de", "Documents"]
+];
+const html = exemples.map(([a, b]) => `<span class="phrase">« ${a} <em>${b}</em> »</span>`).join("");
+document.getElementById("rail1").innerHTML = html + html;
+document.getElementById("rail2").innerHTML = [...exemples].reverse().map(([a, b]) => `<span class="phrase">« ${a} <em>${b}</em> »</span>`).join("").repeat(2);
+
+// La bulle « Vous dites » s'écrit toute seule
+const dialogues = [
+  ["Ouvre le dossier Cours", "C'est fait, le dossier est ouvert."],
+  ["Résume rapport.pdf", "Voici le résumé en 5 lignes."],
+  ["Envoie le dossier à Borel", "Mail prêt. Je l'envoie ?"],
+  ["Rendez-vous vendredi à 10 h", "Je le note ? Dites oui."]
+];
+const tape = document.getElementById("tape"), fait = document.getElementById("fait");
+const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let i = 0;
+async function ecrire() {
+  if (calme) return;
+  const [dit, rep] = dialogues[i];
+  tape.textContent = ""; fait.style.opacity = 0;
+  for (const c of dit) { tape.textContent += c; await new Promise(r => setTimeout(r, 55)); }
+  await new Promise(r => setTimeout(r, 450));
+  fait.textContent = rep; fait.style.transition = "opacity .4s"; fait.style.opacity = 1;
+  await new Promise(r => setTimeout(r, 2600));
+  i = (i + 1) % dialogues.length; ecrire();
+}
+ecrire();
+
+// « Commencer » : lance l'orbe puis ouvre le tableau de bord
+document.querySelectorAll(".js-demarrer").forEach(a => a.addEventListener("click", async ev => {
+  ev.preventDefault();
+  a.style.opacity = .6;
+  try { await fetch("/api/demarrer", { method: "POST" }); } catch (e) { /* page ouverte sans Alia : on continue */ }
+  location.href = a.getAttribute("href");
+}));
+
+// Apparition au défilement
+const obs = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) { e.target.classList.add("vu"); obs.unobserve(e.target); }
+}), { threshold: .15 });
+document.querySelectorAll(".apparait").forEach((el, k) => { el.style.transitionDelay = (k % 3) * 0.08 + "s"; obs.observe(el); });
+</script>
+</body>
+</html>

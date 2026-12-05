@@ -1,4 +1,4 @@
-"""Point d'entrée : lance le serveur d'Alia, le tableau de bord et l'icône flottante."""
+"""Point d'entrée : lance le serveur, ouvre la page d'accueil, puis l'orbe après « Commencer »."""
 import threading
 import time
 import webbrowser
@@ -18,7 +18,16 @@ if __name__ == "__main__":
     serveur = threading.Thread(target=demarrer_serveur, daemon=True)
     serveur.start()
     time.sleep(1.5)
-    webbrowser.open(ADRESSE)
+    webbrowser.open(ADRESSE + "/bienvenue.html")
+
+    # L'orbe n'apparaît qu'après le clic sur « Commencer » dans la page d'accueil
+    from api.etat import demarrage
+    print("Page d'accueil ouverte. Cliquez sur « Commencer » pour lancer Alia.")
+    try:
+        while not demarrage.wait(0.5):          # attente (Ctrl+C reste possible)
+            pass
+    except KeyboardInterrupt:
+        raise SystemExit
 
     try:
         from interface.icone import lancer      # icône flottante (nécessite PySide6)

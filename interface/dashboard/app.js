@@ -327,3 +327,6 @@ route();
 majStatut(); setInterval(majStatut, 15000);
 api('/api/parametres').then(p => { actifs = Object.assign(actifs, p.outils_actifs || {}); pl.innerHTML = ''; construirePlanetes(); }).catch(() => {});
 }
+
+// Si on ouvre directement le tableau de bord, l'orbe apparaît aussi
+fetch("/api/demarrer", { method: "POST" }).catch(() => {});

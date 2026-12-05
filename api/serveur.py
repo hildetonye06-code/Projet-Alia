@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from cerveau.agent import AgentAlia
+from api.etat import demarrage
 from data import database, parametres
 
 database.initialiser()
@@ -26,6 +27,14 @@ class Confirmation(BaseModel):
 def statut():
     return {"llm_disponible": agent.llm.est_disponible(), "modele": agent.config["modele"],
             "outils": [o.nom for o in agent.outils], **database.statistiques()}
+
+
+@app.post("/api/demarrer")
+def demarrer():
+    """Appelé par le bouton « Commencer » : fait apparaître l'orbe."""
+    deja = demarrage.is_set()
+    demarrage.set()
+    return {"orbe": "deja_lancee" if deja else "lancee"}
 
 
 @app.post("/api/commande")
