@@ -11,6 +11,7 @@ import json
 import math
 import sys
 import threading
+import time
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -77,45 +78,108 @@ def trouver_fenetre(nom):
 
 # ---------- Voix : écoute (Whisper) et parole (pyttsx3) ----------
 _modele_whisper = None
+ARRET_ECOUTE = threading.Event()      # un clic sur l'orbe pendant l'écoute = fin de l'enregistrement
+FICHIER_ECOUTE = Path(__file__).resolve().parent.parent / "data" / "derniere_ecoute.wav"
 
 
-def ecouter_micro(duree_max=15.0):
-    """Enregistre au micro jusqu'à un silence, puis transcrit avec Whisper (hors ligne)."""
+def _reglages_voix():
+    try:
+        from data import parametres
+        c = parametres.charger()
+        return c.get("modele_voix", "small"), c.get("micro")
+    except Exception:
+        return "small", None
+
+
+def _choisir_micro(sd, micro):
+    """micro = numéro ou morceau du nom (config.json, clé "micro"). None = micro par défaut de Windows."""
+    if micro is None or micro == "":
+        return None
+    if isinstance(micro, int) or str(micro).isdigit():
+        return int(micro)
+    for i, d in enumerate(sd.query_devices()):
+        if d["max_input_channels"] > 0 and str(micro).lower() in d["name"].lower():
+            return i
+    return None
+
+
+def _enregistrer_wav(audio, taux, chemin):
+    import wave
+    import numpy as np
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(chemin), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(taux)
+        w.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
+
+
+def enregistrer_micro(duree_max=15.0, micro=None, arret=None):
+    """Enregistre jusqu'au clic d'arrêt (arret), ou à défaut jusqu'à un long silence. Renvoie (audio 16 kHz, durée de voix)."""
     import numpy as np
     import sounddevice as sd
-    from faster_whisper import WhisperModel
-    global _modele_whisper
-    if _modele_whisper is None:          # 1re fois : téléchargement du modèle puis chargement
-        taille = "base"
-        try:
-            from data import parametres
-            taille = parametres.charger().get("modele_voix", "base")   # "base" (rapide) ou "small" (plus précis)
-        except Exception:
-            pass
-        _modele_whisper = WhisperModel(taille, device="cpu", compute_type="int8")
-    taux, bloc = 16000, 1600             # blocs de 0,1 s
-    morceaux, bruit, parle, silence = [], None, False, 0.0
-    with sd.InputStream(samplerate=taux, channels=1, dtype="float32") as flux:
+    appareil = _choisir_micro(sd, micro)
+    try:                                   # la plupart des micros acceptent 16 kHz directement
+        taux = 16000
+        sd.check_input_settings(device=appareil, samplerate=taux, channels=1)
+    except Exception:                      # sinon : fréquence du micro, puis conversion en 16 kHz
+        taux = int(sd.query_devices(appareil, "input")["default_samplerate"])
+    bloc = int(taux * 0.1)                 # blocs de 0,1 s
+    morceaux, bruit, parle, silence, voix_max, duree_voix = [], [], False, 0.0, 0.0, 0.0
+    with sd.InputStream(device=appareil, samplerate=taux, channels=1, dtype="float32") as flux:
         t = 0.0
         while t < duree_max:
+            if arret is not None and arret.is_set():      # l'utilisateur a cliqué : on arrête
+                break
             data, _ = flux.read(bloc)
             morceaux.append(data[:, 0].copy())
             t += 0.1
             niveau = float(np.sqrt(np.mean(data ** 2)))
-            if t <= 0.4:                 # les premières 0,4 s servent à mesurer le bruit ambiant
-                bruit = niveau if bruit is None else max(bruit, niveau)
+            if t <= 0.5:                   # 0,5 s pour mesurer le bruit de la pièce
+                bruit.append(niveau)
                 continue
-            seuil = max(bruit * 1.8, 0.006)      # plus sensible : capte une voix douce
+            seuil = max(float(np.median(bruit)) * 2.5, 0.008)
             if niveau > seuil:
                 parle, silence = True, 0.0
+                duree_voix += 0.1
+                voix_max = max(voix_max, niveau)
             elif parle:
                 silence += 0.1
-                if silence >= 1.6:       # 1,6 s de silence après avoir parlé : on arrête
+                if silence >= (2.5 if arret is not None else 1.2):   # long silence après la parole : on arrête
                     break
+            elif t > 8 and arret is None:  # personne n'a parlé
+                break
     audio = np.concatenate(morceaux)
-    segments, _ = _modele_whisper.transcribe(audio, language="fr", beam_size=1, vad_filter=True,
-                                             initial_prompt=vocabulaire())
-    return " ".join(s.text.strip() for s in segments).strip()
+    if taux != 16000:                      # conversion en 16 kHz pour Whisper
+        x = np.linspace(0, len(audio) - 1, int(len(audio) * 16000 / taux))
+        audio = np.interp(x, np.arange(len(audio)), audio).astype("float32")
+    crete = float(np.max(np.abs(audio))) or 1.0
+    if crete < 0.5:                        # voix trop faible : on monte le volume
+        audio = (audio * min(0.9 / crete, 20)).astype("float32")
+    _enregistrer_wav(audio, 16000, FICHIER_ECOUTE)    # pour réécouter ce que le micro a capté
+    return audio, (duree_voix if parle else 0.0)
+
+
+def transcrire(audio):
+    """Transcription Whisper, réglée pour la précision en français."""
+    from faster_whisper import WhisperModel
+    global _modele_whisper
+    if _modele_whisper is None:            # 1re fois : téléchargement du modèle puis chargement
+        taille, _ = _reglages_voix()
+        _modele_whisper = WhisperModel(taille, device="cpu", compute_type="int8")
+    segments, _ = _modele_whisper.transcribe(
+        audio, language="fr", beam_size=5, temperature=0.0, condition_on_previous_text=False,
+        vad_filter=True, vad_parameters={"min_silence_duration_ms": 500},
+        initial_prompt=vocabulaire())
+    bons = [s.text.strip() for s in segments if s.no_speech_prob < 0.6 and s.avg_logprob > -1.2]
+    return " ".join(bons).strip()
+
+
+def ecouter_micro(duree_max=30.0, arret=None):
+    """Enregistre au micro (jusqu'au clic d'arrêt) puis transcrit, hors ligne. Renvoie "" si personne n'a parlé."""
+    _, micro = _reglages_voix()
+    audio, duree_voix = enregistrer_micro(duree_max, micro, arret)
+    if duree_voix < 0.3:                   # pas de voix : on n'invente rien
+        return ""
+    return transcrire(audio)
 
 
 def vocabulaire():
@@ -126,12 +190,12 @@ def vocabulaire():
         from cerveau.outils.recherche import racines
         from data import parametres
         for r in racines(parametres.dossier_travail(parametres.charger()))[:4]:
-            noms += [p.stem for p in r.iterdir() if not p.name.startswith((".", "~"))][:25]
+            noms += [p.stem for p in r.iterdir() if p.is_dir() and not p.name.startswith((".", "~"))][:8]
     except Exception:
         pass
     base = ("Alia, ouvre le dossier. Crée un dossier. Renomme le fichier en. Résume le document. "
             "Écris un mail à mon prof. Quels sont mes rendez-vous ? Enregistre le résumé. ")
-    return base + ("Dossiers : " + ", ".join(dict.fromkeys(noms)) + "." if noms else "")
+    return base + ("Dossiers : " + ", ".join(list(dict.fromkeys(noms))[:15]) + "." if noms else "")
 
 
 def dire(texte, vitesse=1.0):
@@ -349,12 +413,14 @@ class Orbe(QWidget):
         if self.etat == "ecoute":
             return
         self.etat = "ecoute"
-        self.bulle.texte.setText("Je vous écoute… parlez maintenant.")
+        self._debut_ecoute = time.monotonic()
+        ARRET_ECOUTE.clear()
+        self.bulle.texte.setText("Je vous écoute… Parlez, puis cliquez une fois sur l'orbe pour arrêter.")
         self.bulle.boutons.hide(); self.bulle.show(); self.bulle.placer()
 
         def travail():
             try:
-                self.oreille.texte.emit(ecouter_micro())
+                self.oreille.texte.emit(ecouter_micro(arret=ARRET_ECOUTE))
             except ImportError:
                 self.oreille.erreur.emit("Pour la voix, installez : pip install faster-whisper sounddevice pyttsx3")
             except Exception as ex:
@@ -364,7 +430,7 @@ class Orbe(QWidget):
     def entendu(self, texte):
         if not texte:
             self.etat = "repos"
-            self.bulle.texte.setText("Je n'ai rien entendu. Double-cliquez et réessayez.")
+            self.bulle.texte.setText("Je n'ai pas entendu de voix. Double-cliquez, attendez « Je vous écoute » puis parlez près du micro.")
             return
         self.bulle.champ.setText(texte)
         self.bulle.envoyer()
@@ -443,9 +509,19 @@ class Orbe(QWidget):
             QTimer.singleShot(250, self._clic_simple)
         self._depart = None
 
+    def arreter_ecoute(self):
+        ARRET_ECOUTE.set()
+        self.etat = "reflechit"
+        self.bulle.texte.setText("J'ai fini d'écouter, je transcris…")
+        self.bulle.show(); self.bulle.placer()
+
     def _clic_simple(self):
         if getattr(self, "_double", False):
             self._double = False
+            return
+        if self.etat == "ecoute":
+            if time.monotonic() - getattr(self, "_debut_ecoute", 0) > 0.7:   # pas le 2e clic du double-clic
+                self.arreter_ecoute()
             return
         if self.bulle.isVisible():
             self.bulle.hide()
@@ -455,7 +531,10 @@ class Orbe(QWidget):
 
     def mouseDoubleClickEvent(self, e):
         self._double = True
-        self.ecouter()
+        if self.etat == "ecoute":
+            self.arreter_ecoute()
+        else:
+            self.ecouter()
 
     def contextMenuEvent(self, e):
         menu = QMenu(self)

@@ -11,3 +11,4 @@ data/alia.db
 .DS_Store
 Thumbs.db
 data/secret.json
+data/*.wav
