@@ -126,7 +126,7 @@ function animer(ts) {
 }
 requestAnimationFrame(animer);
 
-const LEGENDE = { repos: ['Au repos', 'Touchez le micro ou écrivez une demande'], ecoute: ['J’écoute…', 'Parlez, je vous écoute'], reflechit: ['Je réfléchis', 'Le modèle prépare la réponse'], parle: ['Je parle', 'Alia vous répond'] };
+const LEGENDE = { repos: ['Au repos', 'Touchez le micro ou écrivez une demande'], ecoute: ['J’écoute…', 'Touchez le micro quand vous avez fini'], reflechit: ['Je réfléchis', 'Le modèle prépare la réponse'], parle: ['Je parle', 'Alia vous répond'] };
 function etat(s) { etatOrbe = s; stage.dataset.s = s; $('capT').textContent = LEGENDE[s][0]; $('capS').textContent = LEGENDE[s][1]; }
 function viser(id) { const list = [...pl.children], i = list.findIndex(b => b.dataset.id === id); chaud = i < 0 ? null : id; cible = i < 0 ? null : Math.PI / 2 - i * 2 * Math.PI / list.length; }
 function relacher() { chaud = null; cible = null; }
@@ -145,39 +145,46 @@ let ecouteEnCours = null;
 function ecouter() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { bulle('al', 'La reconnaissance vocale n’est pas disponible dans ce navigateur. Utilisez Chrome ou Edge, ou écrivez votre demande.'); return; }
-  if (ecouteEnCours) { ecouteEnCours.stop(); return; }     // 2e clic sur le micro : on arrête et on envoie
+  if (ecouteEnCours) { ecouteEnCours.arreter(); return; }   // 2e clic sur le micro : on arrête et on envoie
   if (occupe) return;
-  // Écoute continue : on ne coupe plus à la 1re petite pause, mais après 2 s de silence
-  const rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
-  const champ = $('q'), mic = $('mic');
-  let final = '', minuteur = null, envoye = false;
-  ecouteEnCours = rec;
+  // Écoute « talkie-walkie » : 1er clic = j'écoute, 2e clic = j'arrête et j'envoie (30 s maximum)
+  const champ = $('q'), mic = $('mic'), debut = Date.now();
+  let acquis = '', final = '', envoye = false, arretDemande = false, rec = null;
+  const session = { arreter() { arretDemande = true; if (rec) rec.stop(); } };
+  ecouteEnCours = session;
   mic.classList.add('live'); etat('ecoute'); viser('voix');
+  bulle('al', 'Je vous écoute… Touchez à nouveau le micro quand vous avez fini.');
   const terminer = () => {
     if (envoye) return; envoye = true;
-    const txt = (final || champ.value).trim();
-    if (!txt) { bulle('al', 'Je n’ai rien entendu. Touchez le micro et parlez juste après le signal bleu.'); return; }
+    const txt = (acquis + ' ' + final).trim() || champ.value.trim();
+    if (!txt) { bulle('al', 'Je n’ai rien entendu. Touchez le micro, parlez, puis touchez-le à nouveau.'); return; }
     if (store.get('verif', 'auto') === 'verif') {            // l'utilisateur relit, corrige, puis Entrée
       champ.value = txt; champ.focus();
       bulle('al', 'J’ai compris : « ' + txt + ' ». Corrigez si besoin, puis appuyez sur Entrée.');
     } else { champ.value = ''; envoyer(txt); }
   };
-  rec.onresult = e => {
-    let provisoire = '';
-    final = '';
-    for (const r of e.results) { if (r.isFinal) final += r[0].transcript + ' '; else provisoire += r[0].transcript; }
-    champ.value = (final + provisoire).trim();
-    clearTimeout(minuteur);
-    minuteur = setTimeout(() => rec.stop(), 1200);           // 1,2 s sans nouveau mot : fin de la phrase
+  const demarrer = () => {
+    rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+    rec.onresult = e => {
+      let provisoire = ''; final = '';
+      for (const r of e.results) { if (r.isFinal) final += r[0].transcript + ' '; else provisoire += r[0].transcript; }
+      champ.value = (acquis + ' ' + final + provisoire).trim();
+    };
+    rec.onerror = ev => {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { arretDemande = true; bulle('al', 'Le navigateur bloque le micro : cliquez sur le cadenas à gauche de l’adresse → Microphone → Autoriser.'); }
+      else if (ev.error === 'network') { arretDemande = true; bulle('al', 'La reconnaissance du navigateur a besoin d’internet. Utilisez l’orbe (double-clic) pour parler hors ligne.'); }
+    };
+    rec.onend = () => {
+      acquis = (acquis + ' ' + final).trim(); final = '';
+      if (!arretDemande && Date.now() - debut < 30000) { try { demarrer(); return; } catch (e) {} }   // le navigateur a coupé tout seul : on continue
+      ecouteEnCours = null; mic.classList.remove('live');
+      terminer();
+      if (!occupe) { etat('repos'); relacher(); }
+    };
+    rec.start();
   };
-  rec.onerror = ev => { if (ev.error !== 'no-speech' && ev.error !== 'aborted') bulle('al', 'Problème de micro (' + ev.error + '). Vérifiez l’autorisation du micro.'); };
-  rec.onend = () => {
-    clearTimeout(minuteur); ecouteEnCours = null; mic.classList.remove('live');
-    terminer();
-    if (!occupe) { etat('repos'); relacher(); }
-  };
-  minuteur = setTimeout(() => rec.stop(), 8000);              // personne ne parle : on arrête après 8 s
-  rec.start();
+  demarrer();
+  setTimeout(() => { if (ecouteEnCours === session) session.arreter(); }, 30000);   // sécurité : 30 s maximum
 }
 $('mic').onclick = ecouter;
 
@@ -196,12 +203,14 @@ function outilDepuisTexte(q) {
   return 'llm';
 }
 let occupe = false;
+const mesIds = new Set();      // commandes envoyées depuis ce tableau de bord
 async function envoyer(q) {
   if (occupe || !q.trim()) return; occupe = true;
   bulle('me', q); etat('reflechit'); viser('llm');
   let r;
   try { r = await api('/api/commande', { method: 'POST', body: JSON.stringify({ texte: q }) }); }
   catch (e) { bulle('al', 'Je n’arrive pas à joindre le serveur. Vérifiez que « python main.py » est lancé.'); etat('repos'); relacher(); occupe = false; return; }
+  if (r.id) mesIds.add(r.id);
   const outil = ACTION_OUTIL[r.action] || (r.statut === 'reponse' ? 'llm' : outilDepuisTexte(q));
   viser(outil); etat('parle');
   const b = bulle('al', r.message || '…', r.resultat ? '→ ' + r.resultat : '');
@@ -225,6 +234,25 @@ async function envoyer(q) {
 }
 $('ask').addEventListener('submit', e => { e.preventDefault(); if (occupe) return; const f = $('q'), q = f.value.trim(); f.value = ''; envoyer(q); });
 document.querySelectorAll('#sug button').forEach(b => b.onclick = () => envoyer(b.textContent));
+
+// ---------- Commandes données à l'orbe : elles s'affichent aussi ici ----------
+let dernierId = null;
+async function suivreOrbe() {
+  if (occupe) return;
+  let h;
+  try { h = await api('/api/historique'); } catch (e) { return; }
+  const max = h.length ? h[0].id : 0;
+  if (dernierId === null) { dernierId = max; return; }       // au démarrage : on ne rejoue pas l'ancien
+  const nouvelles = h.filter(c => c.id > dernierId && !mesIds.has(c.id)).reverse();
+  dernierId = Math.max(dernierId, max);
+  for (const c of nouvelles) {
+    bulle('me', c.texte, 'via l\u2019orbe');
+    const rep = c.statut === 'en_attente' ? (c.reponse || '') + ' (confirmez sur l\u2019orbe)' : (c.reponse || c.resultat || '');
+    if (rep) bulle('al', rep, c.reponse && c.resultat && c.statut !== 'en_attente' ? '\u2192 ' + c.resultat : '');
+  }
+  if (nouvelles.length) { majStatut(); if (location.hash === '#historique') chargerHistorique(); }
+}
+setInterval(suivreOrbe, 1500);
 
 // ---------- Statut du serveur ----------
 async function majStatut() {
